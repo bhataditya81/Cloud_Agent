@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cloud Agent</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(160deg, #0f172a, #1e293b);
+        color: #e2e8f0;
+      }
+
+      main {
+        width: min(480px, 92vw);
+        padding: 2rem;
+        border-radius: 1rem;
+        background: rgba(15, 23, 42, 0.85);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      form {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+      }
+
+      input,
+      button {
+        font: inherit;
+      }
+
+      input {
+        flex: 1;
+        padding: 0.6rem 0.75rem;
+        border-radius: 0.5rem;
+        border: 1px solid #334155;
+        background: #0f172a;
+        color: inherit;
+      }
+
+      button {
+        padding: 0.6rem 1rem;
+        border: none;
+        border-radius: 0.5rem;
+        background: #38bdf8;
+        color: #0f172a;
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      li {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #334155;
+      }
+
+      .status {
+        margin-top: 1rem;
+        font-size: 0.9rem;
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Cloud Agent</h1>
+      <p>Task tracker for validating the development environment.</p>
+      <form id="task-form">
+        <input id="task-input" placeholder="Add a task" required />
+        <button type="submit">Add</button>
+      </form>
+      <ul id="task-list"></ul>
+      <p class="status" id="status">Checking health...</p>
+    </main>
+    <script>
+      const form = document.getElementById("task-form");
+      const input = document.getElementById("task-input");
+      const list = document.getElementById("task-list");
+      const status = document.getElementById("status");
+
+      async function loadHealth() {
+        const response = await fetch("/api/health");
+        const data = await response.json();
+        status.textContent = `API healthy (uptime ${Math.round(data.uptime)}s)`;
+      }
+
+      async function loadTasks() {
+        const response = await fetch("/api/tasks");
+        const tasks = await response.json();
+        list.innerHTML = tasks
+          .map(
+            (task) => `
+              <li>
+                <input type="checkbox" data-id="${task.id}" ${task.completed ? "checked" : ""} />
+                <span>${task.title}</span>
+              </li>
+            `
+          )
+          .join("");
+
+        list.querySelectorAll("input[type=checkbox]").forEach((checkbox) => {
+          checkbox.addEventListener("change", async (event) => {
+            const id = event.target.dataset.id;
+            await fetch(`/api/tasks/${id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ completed: event.target.checked }),
+            });
+          });
+        });
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const title = input.value.trim();
+        if (!title) return;
+
+        await fetch("/api/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title }),
+        });
+
+        input.value = "";
+        await loadTasks();
+      });
+
+      loadHealth();
+      loadTasks();
+    </script>
+  </body>
+</html>
